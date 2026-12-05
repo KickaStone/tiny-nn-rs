@@ -19,7 +19,7 @@ const FILES: [&str; 4] = [
 ];
 
 fn ensure_mnist_data(dir: &Path) -> PathBuf {
-    fs::create_dir_all(dir).expect("无法创建数据目录");
+    fs::create_dir_all(dir).expect("failed to create data directory");
     for name in FILES {
         let file_path = dir.join(name);
         if file_path.exists() {
@@ -27,20 +27,20 @@ fn ensure_mnist_data(dir: &Path) -> PathBuf {
         }
         let gz_path = dir.join(format!("{name}.gz"));
         let url = format!("{BASE_URL}/{name}.gz");
-        println!("正在下载 {url} ...");
+        println!("Downloading {url} ...");
         let status = Command::new("curl")
             .args(["-fSL", &url, "-o"])
             .arg(&gz_path)
             .status()
-            .expect("调用 curl 失败");
-        assert!(status.success(), "下载 {url} 失败");
+            .expect("failed to execute curl");
+        assert!(status.success(), "failed to download {url}");
 
         let status = Command::new("gzip")
             .arg("-df")
             .arg(&gz_path)
             .status()
-            .expect("调用 gzip 解压失败");
-        assert!(status.success(), "解压 {:?} 失败", gz_path);
+            .expect("failed to execute gzip");
+        assert!(status.success(), "failed to decompress {:?}", gz_path);
     }
     dir.to_path_buf()
 }
@@ -50,9 +50,9 @@ fn read_u32_be(bytes: &[u8], offset: usize) -> u32 {
 }
 
 fn load_images(path: &Path) -> (Vec<f32>, usize, usize) {
-    let bytes = fs::read(path).expect("读取图像文件失败");
+    let bytes = fs::read(path).expect("failed to read image file");
     let magic = read_u32_be(&bytes, 0);
-    assert_eq!(magic, 2051, "图像文件 magic number 错误");
+    assert_eq!(magic, 2051, "invalid image file magic number");
     let count = read_u32_be(&bytes, 4) as usize;
     let rows = read_u32_be(&bytes, 8) as usize;
     let cols = read_u32_be(&bytes, 12) as usize;
@@ -64,9 +64,9 @@ fn load_images(path: &Path) -> (Vec<f32>, usize, usize) {
 }
 
 fn load_labels(path: &Path) -> Vec<usize> {
-    let bytes = fs::read(path).expect("读取标签文件失败");
+    let bytes = fs::read(path).expect("failed to read label file");
     let magic = read_u32_be(&bytes, 0);
-    assert_eq!(magic, 2049, "标签文件 magic number 错误");
+    assert_eq!(magic, 2049, "invalid label file magic number");
     let count = read_u32_be(&bytes, 4) as usize;
     assert_eq!(bytes.len(), 8 + count);
 
@@ -165,21 +165,21 @@ fn print_ascii_digit(pixels: &[f32]) {
 fn main() {
     #[cfg(debug_assertions)]
     println!(
-        "提示: 当前运行在 debug 模式，矩阵乘法较慢；强烈建议使用:\n  cargo run --release --example mnist\n"
+        "Note: running in debug mode (matrix multiplication will be slow). Recommended:\n  cargo run --release --example mnist\n"
     );
 
     let data_dir = ensure_mnist_data(Path::new("data/mnist"));
-    println!("正在加载 MNIST 数据集...");
+    println!("Loading MNIST dataset...");
     let (train_images, train_count, dim) = load_images(&data_dir.join("train-images-idx3-ubyte"));
     let train_labels = load_labels(&data_dir.join("train-labels-idx1-ubyte"));
     let (test_images, test_count, _) = load_images(&data_dir.join("t10k-images-idx3-ubyte"));
     let test_labels = load_labels(&data_dir.join("t10k-labels-idx1-ubyte"));
     println!(
-        "加载完成: 训练集 {} 张, 测试集 {} 张, 输入维度 {}\n",
+        "Loaded: {} train samples, {} test samples, input_dim={}\n",
         train_count, test_count, dim
     );
 
-    // 构建两层 MLP: 784 -> 64 (ReLU) -> 10 (Softmax)
+    // Build 2-layer MLP: 784 -> 64 (ReLU) -> 10 (Softmax)
     let mut layer1 = Linear::new(dim, 64);
     let mut relu1 = ReLU::new();
     let mut layer2 = Linear::new(64, 10);
@@ -198,7 +198,7 @@ fn main() {
         dim,
     );
     println!(
-        "初始状态 | test_loss: {:.4} | test_acc: {:.2}%",
+        "Initial | test_loss: {:.4} | test_acc: {:.2}%",
         init_loss,
         init_acc * 100.0
     );
@@ -212,7 +212,7 @@ fn main() {
             let (x_batch, y_idx) = make_batch(&train_images, &train_labels, chunk, dim);
             let y_oh = one_hot(&y_idx, 10);
 
-            // 前向传播
+            // Forward pass
             let z1 = layer1.forward(&x_batch);
             let a1 = relu1.forward(&z1);
             let logits = layer2.forward(&a1);
@@ -221,14 +221,14 @@ fn main() {
             let loss = cross_entropy(&y_oh, &probs);
             running_loss += loss * (chunk.len() as f32);
 
-            // 反向传播: Softmax + CrossEntropy 合并梯度
+            // Backward pass: combined Softmax + CrossEntropy gradient
             let n = chunk.len() as f32;
             let grad_logits = (1.0 / n) * &(&probs - &y_oh);
             let grad_a1 = layer2.backward(&grad_logits);
             let grad_z1 = relu1.backword(&grad_a1);
             layer1.backward(&grad_z1);
 
-            // 更新参数
+            // Parameter update
             layer2.update_weights(lr);
             layer1.update_weights(lr);
 
@@ -260,8 +260,8 @@ fn main() {
         );
     }
 
-    // 随机抽取 3 张测试集手写数字展示预测效果
-    println!("=== 测试集样本抽样预测 ===");
+    // Sample 3 random digits from test set to visualize predictions
+    println!("=== Sample Test Predictions ===");
     for _ in 0..3 {
         let idx = rand::random_range(0..test_count);
         let (x_sample, _) = make_batch(&test_images, &test_labels, &[idx], dim);
@@ -270,7 +270,7 @@ fn main() {
         let conf = probs.data[pred] * 100.0;
 
         println!(
-            "\n样本 #{idx} | 真实数字: {} | 模型预测: {} (置信度 {:.1}%)",
+            "\nSample #{idx} | label: {} | predicted: {} (confidence {:.1}%)",
             test_labels[idx], pred, conf
         );
         print_ascii_digit(&x_sample.data);
