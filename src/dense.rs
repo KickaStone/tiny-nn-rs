@@ -19,7 +19,8 @@ impl Linear {
         Self {
             input_size,
             output_size,
-            w: f32::sqrt(2.0 / input_size as f32) * &Tensor::rand(vec![input_size, output_size]),
+            // He uniform: U(-1, 1) has variance 1/3, so sqrt(6 / n) gives Var(w) = 2 / n
+            w: f32::sqrt(6.0 / input_size as f32) * &Tensor::rand(vec![input_size, output_size]),
             b: Tensor::zero(vec![output_size]),
             dw: Tensor::zero(vec![input_size, output_size]),
             db: Tensor::zero(vec![output_size]),
