@@ -129,7 +129,7 @@ fn evaluate(
         let probs = softmax(&layer2.forward(&a1));
 
         total_loss += cross_entropy(&y_oh, &probs) * (chunk.len() as f32);
-        for (row, &target) in probs.data.chunks(10).zip(&y_idx) {
+        for (row, &target) in probs.data().chunks(10).zip(&y_idx) {
             if argmax(row) == target {
                 correct += 1;
             }
@@ -225,7 +225,7 @@ fn main() {
             let n = chunk.len() as f32;
             let grad_logits = (1.0 / n) * &(&probs - &y_oh);
             let grad_a1 = layer2.backward(&grad_logits);
-            let grad_z1 = relu1.backword(&grad_a1);
+            let grad_z1 = relu1.backward(&grad_a1);
             layer1.backward(&grad_z1);
 
             // Parameter update
@@ -266,13 +266,13 @@ fn main() {
         let idx = rand::random_range(0..test_count);
         let (x_sample, _) = make_batch(&test_images, &test_labels, &[idx], dim);
         let probs = softmax(&layer2.forward(&relu1.forward(&layer1.forward(&x_sample))));
-        let pred = argmax(&probs.data);
-        let conf = probs.data[pred] * 100.0;
+        let pred = argmax(probs.data());
+        let conf = probs.data()[pred] * 100.0;
 
         println!(
             "\nSample #{idx} | label: {} | predicted: {} (confidence {:.1}%)",
             test_labels[idx], pred, conf
         );
-        print_ascii_digit(&x_sample.data);
+        print_ascii_digit(x_sample.data());
     }
 }

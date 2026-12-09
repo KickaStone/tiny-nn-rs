@@ -1,7 +1,7 @@
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tensor {
-    pub data: Vec<f32>,
-    pub shape: Vec<usize>,
+    data: Vec<f32>,
+    shape: Vec<usize>,
 }
 
 impl std::ops::Add for &Tensor {
@@ -51,6 +51,20 @@ impl Tensor {
         assert!(expected > 0);
         assert_eq!(expected, data.len(), "data length is not match with shape");
         Self { data, shape }
+    }
+
+    /// Elements in row-major order.
+    pub fn data(&self) -> &[f32] {
+        &self.data
+    }
+
+    /// Mutable elements in row-major order; the length cannot be changed.
+    pub fn data_mut(&mut self) -> &mut [f32] {
+        &mut self.data
+    }
+
+    pub fn shape(&self) -> &[usize] {
+        &self.shape
     }
 
     fn is_same_shape(&self, rhs: &Self) -> bool {
@@ -199,6 +213,30 @@ mod tests {
         );
         let expected = Tensor::new(vec![38., 44., 50., 56., 83., 98., 113., 128.], vec![2, 4]);
         assert_eq!(left.mul_mat(&right), expected);
+    }
+
+    #[test]
+    fn mat_mul_matches_naive_for_various_row_counts() {
+        // Cover row counts below, at, and above multiples of 4 (block + remainder paths).
+        // Small integers keep the f32 results exact.
+        let (inner, cols) = (3, 5);
+        let right_data = (0..inner * cols).map(|i| (i * 5 % 13) as f32 - 6.0);
+        let right = Tensor::new(right_data.collect(), vec![inner, cols]);
+
+        for rows in 1..=9 {
+            let left_data = (0..rows * inner).map(|i| (i * 7 % 29) as f32 - 14.0);
+            let left = Tensor::new(left_data.collect(), vec![rows, inner]);
+
+            let mut expected = Tensor::zero(vec![rows, cols]);
+            for r in 0..rows {
+                for c in 0..cols {
+                    expected.data[r * cols + c] = (0..inner)
+                        .map(|k| left.data[r * inner + k] * right.data[k * cols + c])
+                        .sum();
+                }
+            }
+            assert_eq!(left.mul_mat(&right), expected, "rows = {rows}");
+        }
     }
 
     #[test]

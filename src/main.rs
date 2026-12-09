@@ -1,8 +1,8 @@
 use my_math::{dense::Linear, tensor::Tensor};
 
 fn mse(e: &Tensor) -> f32 {
-    let t: f32 = e.data.iter().map(|x| x * x).sum();
-    let n = e.data.len() as f32;
+    let t: f32 = e.data().iter().map(|x| x * x).sum();
+    let n = e.data().len() as f32;
     t / n
 }
 
@@ -24,7 +24,7 @@ fn main() {
 
         let error = &pred - &y;
         println!("E: {}", error);
-        let n = error.data.len() as f32;
+        let n = error.data().len() as f32;
 
         println!("mse : {}", mse(&error));
 

@@ -30,17 +30,17 @@ impl Linear {
 
     pub fn forward(&mut self, x: &Tensor) -> Tensor {
         self.input = x.clone();
-        &Tensor::mat_mul(x, &self.w) + &Tensor::from_tensor(&self.b, self.input.shape[0])
+        &Tensor::mat_mul(x, &self.w) + &Tensor::from_tensor(&self.b, self.input.shape()[0])
     }
 
     pub fn backward(&mut self, e: &Tensor) -> Tensor {
         // cal dw
-        assert_eq!(e.shape, vec![self.input.shape[0], self.output_size]);
+        assert_eq!(e.shape(), [self.input.shape()[0], self.output_size]);
         self.dw = Tensor::mat_mul(&self.input.transpose(), &e);
         self.db = Tensor::zero(vec![self.output_size]);
-        for row in 0..e.shape[0] {
-            for col in 0..e.shape[1] {
-                self.db.data[col] += e.data[row * e.shape[1] + col];
+        for row in 0..e.shape()[0] {
+            for col in 0..e.shape()[1] {
+                self.db.data_mut()[col] += e.data()[row * e.shape()[1] + col];
             }
         }
 

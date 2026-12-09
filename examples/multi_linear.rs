@@ -1,8 +1,8 @@
 use my_math::{dense::Linear, tensor::Tensor};
 
 fn mse(e: &Tensor) -> f32 {
-    let t: f32 = e.data.iter().map(|x| x * x).sum();
-    t / (e.data.len() as f32)
+    let t: f32 = e.data().iter().map(|x| x * x).sum();
+    t / (e.data().len() as f32)
 }
 
 fn main() {
@@ -48,7 +48,7 @@ fn main() {
         }
 
         // Backward pass: dL/d(pred) = (2 / N) * (pred - y)
-        let n = error.data.len() as f32;
+        let n = error.data().len() as f32;
         let grad_out = (2.0 / n) * &error;
         let grad_h = layer2.backward(&grad_out);
         layer1.backward(&grad_h);

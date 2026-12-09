@@ -12,19 +12,18 @@ impl ReLU {
     }
 
     pub fn forward(&mut self, x: &Tensor) -> Tensor {
-        self.mask.data = x
-            .data
+        let mask = x
+            .data()
             .iter()
             .map(|&v| if v > 0.0 { 1.0 } else { 0.0 })
             .collect();
-        self.mask.shape = x.shape.clone();
-        Tensor {
-            data: x.data.iter().map(|x| x.max(0.0)).collect(),
-            shape: x.shape.clone(),
-        }
+        self.mask = Tensor::new(mask, x.shape().to_vec());
+
+        let data = x.data().iter().map(|v| v.max(0.0)).collect();
+        Tensor::new(data, x.shape().to_vec())
     }
 
-    pub fn backword(&self, grad: &Tensor) -> Tensor {
+    pub fn backward(&self, grad: &Tensor) -> Tensor {
         Tensor::hadamard_prod(grad, &self.mask)
     }
 }
